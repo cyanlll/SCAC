@@ -27,7 +27,6 @@ Example Output:
 
 
 def load_query_annotations(path):
-    """Read the original video-to-query mapping from JSON or JSON Lines."""
     path = Path(path)
     text = path.read_text(encoding="utf-8-sig")
     if not text.strip():
@@ -75,7 +74,6 @@ def load_query_annotations(path):
 
 
 def parse_query_event_chain(text):
-    """Accept a JSON/Python string list, with optional whole-output code fences."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("The query generator returned an empty or non-text response")
     text = text.strip()
@@ -93,7 +91,6 @@ def parse_query_event_chain(text):
         chain = json.loads(text)
     except json.JSONDecodeError:
         try:
-            # This also supports the original prompt's Python-list format and trailing commas.
             chain = ast.literal_eval(text)
         except (ValueError, SyntaxError, TypeError, RecursionError) as exc:
             raise ValueError("Expected one list of strings from the query generator") from exc
@@ -106,8 +103,6 @@ def parse_query_event_chain(text):
 
 
 class QueryEventChainGenerator:
-    """Query Event Chain Generation (SCAC Section III-B) using the original prompt."""
-
     def __init__(
         self,
         url="http://localhost:11434/api/generate",
@@ -135,9 +130,7 @@ class QueryEventChainGenerator:
         self.keep_alive = keep_alive
 
     def _post_json(self, payload):
-        # Import only when a request is made, keeping --help usable without requests.
         import requests
-
         response = requests.post(self.url, json=payload, timeout=self.timeout)
         response.raise_for_status()
         data = response.json()
@@ -189,8 +182,6 @@ class QueryEventChainGenerator:
 
 
 class FeatureRuntime:
-    """Lazy model runtime; sampled images and captions remain in memory."""
-
     def __init__(
         self,
         model_name="blip",
@@ -334,7 +325,6 @@ class FeatureRuntime:
         ):
             raise ValueError("max_duration must be positive and finite")
 
-        # Use native arrays explicitly; the prior scripts changed this global bridge.
         bridge.set_bridge("native")
         reader = VideoReader(str(video_path), num_threads=1, ctx=cpu(0))
         source_fps = float(reader.get_avg_fps())
@@ -429,7 +419,6 @@ class FeatureRuntime:
         return captions
 
     def process_video(self, video_path, fps=3, stride=None, max_duration=None):
-        """Return aligned sampled visual features and per-frame captions; no image writes."""
         import numpy as np
 
         all_features = []
@@ -482,7 +471,6 @@ def list_input_videos(root):
 
 
 def group_video_events(captions):
-    """Group video events (SCAC Section III-C), preserving first-occurrence order and case-insensitive exact deduplication."""
     groups = []
     seen = {}
     for frame_row, caption in enumerate(captions):
@@ -497,9 +485,7 @@ def group_video_events(captions):
 
 
 def save_npy_atomic(path, array):
-    """Commit a final numeric .npy; incomplete writes never replace a final file."""
     import numpy as np
-
     path = Path(path)
     array = np.asarray(array)
     if array.dtype.kind not in "fiu" or not np.isfinite(array).all():
@@ -521,14 +507,12 @@ def save_npy_atomic(path, array):
 
 
 def prune_previous_features(directory, pattern, keep_names):
-    """Remove only obsolete final features for the video ID just regenerated."""
     for path in Path(directory).iterdir():
         if path.is_file() and pattern.fullmatch(path.name) and path.name not in keep_names:
             path.unlink()
 
 
 def save_query_annotations(path, annotations, jsonl=True):
-    """Save final metadata with the exact events used for the query features."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
@@ -553,7 +537,6 @@ def save_query_annotations(path, annotations, jsonl=True):
 
 
 def get_existing_query_event_chain(record, index):
-    """Reuse a validated decomposition when it is present in the input."""
     responses = record.get("response")
     if responses is None:
         return None
@@ -613,10 +596,7 @@ def save_video_and_event_chain_features(video_id, visual_features, captions, run
 
     event_arrays = {}
     for group_index, (_, frame_rows) in enumerate(groups):
-        # Preserve get_median's lower-median rule, now over numeric sampled-row indices.
         representative = sorted(frame_rows)[(len(frame_rows) - 1) // 2]
-        # Legacy keys are normalized positions, not seconds. This definition satisfies
-        # round(position * T) == representative, without the old one-based-index bug.
         position = float(representative / frame_count)
         name = f"{video_id}_{position}.npy"
         visual_rows = np.atleast_2d(visual_features[representative]).astype(np.float32)
@@ -678,8 +658,6 @@ def build_all_features(
         runtime_factory = FeatureRuntime
     if generator_factory is None:
         generator_factory = QueryEventChainGenerator
-
-    # Generate text before loading local GPU models. Reuse supplied decompositions.
     chains_by_video = {video_id: [] for video_id in annotations}
     if query_count:
         needs_generation = any(
