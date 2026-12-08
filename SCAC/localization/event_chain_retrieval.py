@@ -30,9 +30,6 @@ def _load_blip_feature(path):
 
 
 def event_chain_cross_modal_retrieval(query_file, video_file):
-    """Rank videos by event-chain cross-modal scores (Section III-D).
-
-    Return mes, r1, r5, r10, r20, r50, r100, and similarity_scores_all."""
     query_features = defaultdict(list)
     query_sentence = {}
     for path in sorted(Path(query_file).glob("*.npy")):
@@ -70,7 +67,6 @@ def event_chain_cross_modal_retrieval(query_file, video_file):
         for video_id, video_events in video_features.items():
             query_scores = np.max(compute_cosine_similarity(events, video_events), axis=1)
             sentence_scores = compute_cosine_similarity(query_sentence[query_id], video_events)
-            # Preserve the supplied mean over the sorted two-dimensional score slice; Eq. (5) uses a maximum.
             sentence_score = np.mean(np.sort(sentence_scores)[-5:])
             scores[video_id] = np.mean(query_scores) - np.var(query_scores) + sentence_score
         ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
