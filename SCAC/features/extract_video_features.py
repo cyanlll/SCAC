@@ -1,5 +1,3 @@
-"""Extract per-frame BLIP or BLIP-2 video features into .npy files."""
-
 import argparse
 import math
 import random
@@ -20,15 +18,12 @@ VIDEO_EXTENSIONS = {
 def sample_video_frames(fname, fps=3, stride=None, max_duration=None):
     import torch
     from decord import VideoReader, bridge, cpu
-
-    # Decord returns NDArray by default; explicitly switch to torch.Tensor.
     bridge.set_bridge("torch")
     vr = VideoReader(str(fname), num_threads=1, ctx=cpu(0))
     src_fps = float(vr.get_avg_fps())
     if len(vr) == 0 or not math.isfinite(src_fps) or src_fps <= 0:
         raise ValueError(f"Empty video or invalid frame rate: {fname}")
 
-    # An explicit frame stride takes precedence over the target sampling FPS.
     if stride is None:
         target_fps = 1 if fps is None else fps
         stride = max(1, int(round(src_fps / target_fps)))
@@ -75,13 +70,11 @@ def extract_visual_features(
             batch_img = images[start:start + batch_size].to(device)
 
             if model_name == "blip":
-                # Preserve the original BLIP path: CLS token -> projection -> L2 normalization.
                 image_embeds = model.visual_encoder.forward_features(batch_img)
                 image_feats = F.normalize(
                     model.vision_proj(image_embeds[:, 0, :]), dim=-1
                 )
             elif model_name == "blip2":
-                # Preserve the original BLIP-2 path: visual encoder -> Q-Former -> projection.
                 with model.maybe_autocast():
                     image_embeds = model.ln_vision(model.visual_encoder(batch_img))
 
@@ -98,14 +91,11 @@ def extract_visual_features(
                     encoder_attention_mask=image_atts,
                     return_dict=True,
                 )
-                # Keep the original BLIP-2 projection without additional normalization.
                 image_feats = model.vision_proj(query_output.last_hidden_state)
             else:
                 raise ValueError(f"Unsupported model: {model_name}")
 
             features.append(image_feats.cpu().half())
-
-        # BLIP: [sampled frames, feature dimension]; BLIP-2 adds a query dimension.
         return torch.cat(features, dim=0).numpy()
 
 
