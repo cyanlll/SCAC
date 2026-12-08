@@ -109,7 +109,6 @@ def temporal_gaussian_1d(x, sigma=1):
     return smoothed.squeeze(0).squeeze(0)
 
 def generate_sliding_window_proposals(scores, stride, max_stride, nms_thresh=0.3):
-    """Score sliding-window proposals and retain the best interval (Section III-E1)."""
     masks = (scores > 0.2).float()
     scores = scores * masks
     stride = max(1, min(stride, scores.size(-1)//2))
@@ -161,7 +160,6 @@ def generate_sliding_window_proposals(scores, stride, max_stride, nms_thresh=0.3
     return filtered_proposals
 
 def select_initial_proposal(scores, duration, stride, max_stride):
-    """Select the initial proposal and convert its boundaries to seconds (Section III-E1)."""
     answer = []
     an_temp = {}
 
@@ -177,11 +175,6 @@ def select_initial_proposal(scores, duration, stride, max_stride):
     return np.array(static_pred[0].to("cpu"))
 
 def compute_query_and_event_chain_scores(scores: torch.Tensor) -> torch.Tensor:
-    """Compute query and event-chain frame scores for proposal generation (III-E1).
-
-    Preserve the supplied event-score mean; Eq. (9) in the paper uses a maximum.
-    """
-
     tq, tf = scores.shape
 
     if tq > 1:
@@ -193,7 +186,6 @@ def compute_query_and_event_chain_scores(scores: torch.Tensor) -> torch.Tensor:
     return prescore, scores[0], event_scores
 
 def compute_frame_similarities(video_features, sentences, dataset=None, *, query_features, device="cuda"):
-    """Load query features from the directory of .npy files specified by query_features."""
     text_feat = np.load(os.path.join(query_features, sentences))
     text_feat = torch.from_numpy(text_feat).to(device)
     if text_feat.ndim == 1:
@@ -208,8 +200,6 @@ def compute_frame_similarities(video_features, sentences, dataset=None, *, query
 
 
 def interval_union(interval1, interval2):
-    """Compute the union of two closed intervals."""
-
     if torch.max(interval1[0], interval2[0]) <= torch.min(interval1[1], interval2[1]):
 
         start = torch.min(interval1[0], interval2[0])
@@ -220,7 +210,6 @@ def interval_union(interval1, interval2):
         return torch.stack([interval1, interval2])
 
 def interval_intersection(interval1, interval2):
-    """Compute the intersection of two closed intervals."""
     start = torch.max(interval1[0], interval2[0])
     end = torch.min(interval1[1], interval2[1])
 
