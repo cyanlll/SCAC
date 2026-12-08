@@ -1,5 +1,3 @@
-"""Query Event Chain Generation (SCAC Section III-B) in the original JSON annotation structure."""
-
 import argparse
 from pathlib import Path
 
