@@ -13,4 +13,4 @@ For the LLM, the required model can be downloaded and deployed through [Ollama](
 For the VLM, please refer to the model preparation and configuration provided in [RefCap](https://github.com/BUAAPY/RefCap).
 
 ## 3.Inference
-python main.py --config configs/activitynet.yaml pipeline
+python main.py --config configs/act.json pipeline
