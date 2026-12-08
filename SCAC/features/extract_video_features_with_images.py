@@ -23,14 +23,12 @@ def sample_video_frames(
     from decord import VideoReader, bridge, cpu
     from PIL import Image
 
-    # Decord returns NDArray by default; explicitly switch to torch.Tensor.
     bridge.set_bridge("torch")
     vr = VideoReader(str(fname), num_threads=1, ctx=cpu(0))
     src_fps = float(vr.get_avg_fps())
     if len(vr) == 0 or not math.isfinite(src_fps) or src_fps <= 0:
         raise ValueError(f"Empty video or invalid frame rate: {fname}")
 
-    # An explicit frame stride takes precedence over the target sampling FPS.
     if stride is None:
         target_fps = 1 if fps is None else fps
         stride = max(1, int(round(src_fps / target_fps)))
@@ -51,7 +49,6 @@ def sample_video_frames(
         if index % stride == 0:
             sampled_count += 1
             if image_dir is not None:
-                # Save the original RGB frame before resizing and normalization.
                 image_path = image_dir / f"{sampled_count:06d}.jpg"
                 Image.fromarray(frame.cpu().numpy()).save(
                     str(image_path), format="JPEG", quality=jpeg_quality
@@ -63,7 +60,6 @@ def sample_video_frames(
         raise ValueError(f"No video frames were sampled: {fname}")
 
     if image_dir is not None:
-        # Remove obsolete numbered JPG outputs after successfully sampling frames.
         expected_names = {f"{number:06d}.jpg" for number in range(1, sampled_count + 1)}
         for old_image in image_dir.glob("*.jpg"):
             stem = old_image.stem
@@ -108,13 +104,11 @@ def extract_visual_features(
             batch_img = images[start:start + batch_size].to(device)
 
             if model_name == "blip":
-                # Preserve the original BLIP path: CLS token -> projection -> L2 normalization.
                 image_embeds = model.visual_encoder.forward_features(batch_img)
                 image_feats = F.normalize(
                     model.vision_proj(image_embeds[:, 0, :]), dim=-1
                 )
             elif model_name == "blip2":
-                # Preserve the original BLIP-2 path: visual encoder -> Q-Former -> projection.
                 with model.maybe_autocast():
                     image_embeds = model.ln_vision(model.visual_encoder(batch_img))
 
@@ -131,14 +125,11 @@ def extract_visual_features(
                     encoder_attention_mask=image_atts,
                     return_dict=True,
                 )
-                # Keep the original BLIP-2 projection without additional normalization.
                 image_feats = model.vision_proj(query_output.last_hidden_state)
             else:
                 raise ValueError(f"Unsupported model: {model_name}")
 
             features.append(image_feats.cpu().half())
-
-        # BLIP: [sampled frames, feature dimension]; BLIP-2 adds a query dimension.
         return torch.cat(features, dim=0).numpy()
 
 
@@ -204,7 +195,6 @@ def main():
         save_path = save_root / f"{video_path.stem}.npy"
         image_dir = image_root / video_path.stem
         if save_path.exists():
-            # Export the sampled images even when the NPY feature file already exists.
             sample_video_frames(
                 video_path, fps=3, stride=None,
                 max_duration=None, image_dir=image_dir,
