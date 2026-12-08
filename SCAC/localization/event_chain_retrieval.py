@@ -1,5 +1,3 @@
-"""Event-chain-based cross-modal retrieval (Section III-D), preserving the supplied BLIP1 scoring."""
-
 from collections import defaultdict
 from pathlib import Path
 
