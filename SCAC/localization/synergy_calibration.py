@@ -7,13 +7,11 @@ from .scoring import (select_initial_proposal, compute_frame_similarities, compu
                         interval_intersection, compute_temporal_iou)
 
 def interval_union(interval1, interval2):
-    """Compute the enclosing union of two intervals."""
     start = min(interval1[0], interval2[0])
     end = max(interval1[1], interval2[1])
     return torch.tensor([start, end], dtype=torch.float64)
 
 def composite_matching_score(up, up_i):
-    """Compute inside-minus-outside mean scores (Eq. 11), retaining existing boundary guards."""
     start = max(0, int(up_i[0]))
     end = min(up.shape[0] - 1, int(up_i[1]))
     up_initial = up[start:end + 1]
@@ -26,12 +24,6 @@ def composite_matching_score(up, up_i):
     return up_initial_score
 
 def fuzzy_interval_synergistic_calibration(ib, ic, sb , sc, duration, stride, st, io, cc):
-    """Refine fuzzy interval boundaries (III-E2) and perform Comparison Selection (III-E3).
-
-    Return the selected interval and its composite matching score; the caller adds
-    the retrieval score to form the final score in Eq. (19).
-    """
-
     interval1 = torch.from_numpy(ib).squeeze(0)
 
     interval2 = torch.from_numpy(ic).squeeze(0)
@@ -237,13 +229,6 @@ def append_interval_record(video_name, i, re_video_name, data, path):
 
 def generate_candidate_proposals(query_chain_root, dataset_name, similarity_scores_all, stride, max_stride,
              logging, save_root, *, video_features, query_features, device="cuda"):
-    """Generate query and event-chain candidate proposals (III-E1) for synergy_calibration_localization.
-
-    The entry point truncates similarity_scores_all to the top 200. Preserve the
-    original evaluation protocol: process only queries whose ground-truth video
-    is among the candidates, using its duration and frame count for proposals.
-    Overwrite this stage's output on every run to avoid appending stale records.
-    """
     records = _read_queries(query_chain_root)
     output = Path(save_root)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -274,13 +259,6 @@ def generate_candidate_proposals(query_chain_root, dataset_name, similarity_scor
 def synergy_calibration_localization(query_chain_root, dataset_name, similarity_scores_all, stride, max_stride,
               logging, st, io, cc, *, video_features, query_features, interval_path,
               device="cuda", return_details=False):
-    """Apply synergy calibration and Comparison Selection (III-E2/E3), then evaluate R@K/IoU.
-
-    By default, return query_id -> top-100 video IDs. With return_details=True,
-    also return predicted intervals and metrics. Metrics are fractions from 0 to 1;
-    the denominator includes all queries present in retrieval results, including misses.
-    Retain max_stride and cc for the original interface; final localization does not use them.
-    """
     if st <= 0:
         raise ValueError("st must be a positive integer")
     records = _read_queries(query_chain_root)
