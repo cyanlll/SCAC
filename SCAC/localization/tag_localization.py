@@ -1,4 +1,3 @@
-"""Original TAG localization implementation (CUDA), separate from the three-stage pipeline."""
 import torch
 import numpy as np
 from scipy.optimize import minimize_scalar
