@@ -1,4 +1,3 @@
-"""Synergy-Calibration Mechanism for proposal generation, boundary calibration, and selection (Section III-E)."""
 import json
 from pathlib import Path
 import numpy as np
